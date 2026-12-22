@@ -1,0 +1,27 @@
+name: Publish initial research Wiki
+on:
+  push:
+    branches: [docs/publish-wiki]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cc79a7d8c6f3fdfd637b5b67316db78a9f1a97de
+      - name: Publish reviewed source pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh auth setup-git
+          git clone "https://github.com/${GITHUB_REPOSITORY}.wiki.git" "$RUNNER_TEMP/nsp-wiki"
+          python3 tools/publish-wiki.py "$RUNNER_TEMP/nsp-wiki"
+          git -C "$RUNNER_TEMP/nsp-wiki" add -- '*.md'
+          if ! git -C "$RUNNER_TEMP/nsp-wiki" diff --cached --quiet; then
+            git -C "$RUNNER_TEMP/nsp-wiki" -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Publish NSP Wiki from cc79a7d8c6f3fdfd637b5b67316db78a9f1a97de"
+            git -C "$RUNNER_TEMP/nsp-wiki" push
+          fi
