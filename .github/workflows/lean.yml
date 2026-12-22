@@ -1,0 +1,76 @@
+name: Lean CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@f061402b660e0c34644504b324e830f2991d4865
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: false
+      - name: Materialize dependency sources
+        run: lake env true
+      - uses: actions/cache/restore@v4
+        id: dep-cache
+        with:
+          path: .lake/packages/*/.lake/build
+          key: nsp-deps-v2-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tools/offline-imports.txt') }}
+      - name: Prepare pinned dependency closure
+        run: bash tools/prepare-dependencies.sh
+      - name: Build
+        run: lake --wfail --rehash build
+      - name: Audit main theorems
+        run: |
+          set -o pipefail
+          lake env lean Audit.lean | tee audit.log
+          python3 tools/check-external-axioms.py Audit.lean audit.log
+      - name: Transitive axiom audit
+        uses: leanprover/lean-action@f061402b660e0c34644504b324e830f2991d4865
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          axiom-audit: true
+          axiom-audit-root: NspFormalization
+          axiom-audit-allow: propext,Classical.choice,Quot.sound
+      - uses: actions/cache/save@v4
+        if: steps.dep-cache.outputs.cache-hit != 'true'
+        with:
+          path: .lake/packages/*/.lake/build
+          key: nsp-deps-v2-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tools/offline-imports.txt') }}
+  publish-wiki:
+    name: Publish research Wiki
+    needs: build
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish documented pages to the Wiki
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh auth setup-git
+          git clone "https://github.com/${GITHUB_REPOSITORY}.wiki.git" "$RUNNER_TEMP/nsp-wiki"
+          python3 tools/publish-wiki.py "$RUNNER_TEMP/nsp-wiki"
+          git -C "$RUNNER_TEMP/nsp-wiki" add -- '*.md'
+          if ! git -C "$RUNNER_TEMP/nsp-wiki" diff --cached --quiet; then
+            git -C "$RUNNER_TEMP/nsp-wiki" -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Publish NSP Wiki from $GITHUB_SHA"
+            git -C "$RUNNER_TEMP/nsp-wiki" push
+          fi

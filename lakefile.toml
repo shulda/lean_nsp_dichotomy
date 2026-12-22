@@ -1,0 +1,16 @@
+name = "nsp_formalization"
+version = "0.1.0"
+defaultTargets = ["NspFormalization"]
+
+[leanOptions]
+autoImplicit = false
+
+# Mathlib and CSLib are inherited from this exact Frontier revision.
+[[require]]
+name = "cslib-frontier"
+git = "https://github.com/cslib-community/cslib-frontier"
+rev = "1ad13ad53edd5ed9a18d9ad0979226b169304bbd"
+
+[[lean_lib]]
+name = "NspFormalization"
+allowNonModules = true

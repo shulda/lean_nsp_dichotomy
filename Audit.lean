@@ -1,0 +1,9 @@
+import NspFormalization
+
+#check NspFormalization.StandardNativeProductSchedule.dichotomy
+#check NspFormalization.StandardNativeProductSchedule.dichotomy_and_nonhard_cases
+#check NspFormalization.StandardNativeStrictBatchDichotomy.dichotomy
+
+#print axioms NspFormalization.StandardNativeProductSchedule.dichotomy
+#print axioms NspFormalization.StandardNativeProductSchedule.dichotomy_and_nonhard_cases
+#print axioms NspFormalization.StandardNativeStrictBatchDichotomy.dichotomy
